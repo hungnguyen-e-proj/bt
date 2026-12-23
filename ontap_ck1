@@ -463,11 +463,16 @@ function showDoneScreen(payload) {
       var bg = isCorrect ? "#f0fdf4" : "#fef2f2";
       var border = isCorrect ? "#16a34a" : "#dc2626";
       var icon = isCorrect ? "✅ Đúng" : "❌ Chưa đúng";
+
       html += '<div style="background:' + bg + '; border-left: 4px solid ' + border + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
                 '<div style="font-weight: 600; margin-bottom: 4px;">' + item.q + '</div>' +
-                '<div>Câu trả lời của em: <strong>' + chosenText + '</strong> — ' + icon + '</div>';
-      if (!isCorrect) {
-        html += '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + correctText + '</div>';
+                '<div>Câu trả lời của em: <strong>' + chosenText + '</strong> — ' + icon + '</div>' +
+                '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + correctText + '</div>';
+      
+      // Hiển thị thêm giải thích nếu có dữ liệu
+      var giaiThichTN = item.explain || item.explanation || item.giaithich || "";
+      if (giaiThichTN) {
+        html += '<div style="color: #334155; margin-top: 6px; font-size: 13.5px; background: rgba(255,255,255,0.7); padding: 6px 8px; border-radius: 4px;">💡 <b>Giải thích:</b> ' + giaiThichTN + '</div>';
       }
       html += '</div>';
 
@@ -491,8 +496,15 @@ function showDoneScreen(payload) {
       html += '<div style="background:' + bgTL + '; border-left: 4px solid ' + borderTL + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
                 '<div style="font-weight: 600; margin-bottom: 4px;">' + item.q + '</div>' +
                 '<div>Câu trả lời của em: <strong>' + fullAnsTL + '</strong> — ' + iconTL + '</div>';
-      if (!isCorrectTL && sampleAnswers) {
+      
+      if (sampleAnswers) {
         html += '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + sampleAnswers + '</div>';
+      }
+
+      // Hiển thị thêm giải thích nếu có dữ liệu
+      var giaiThichTL = item.explain || item.explanation || item.giaithich || "";
+      if (giaiThichTL) {
+        html += '<div style="color: #334155; margin-top: 6px; font-size: 13.5px; background: rgba(255,255,255,0.7); padding: 6px 8px; border-radius: 4px;">💡 <b>Giải thích:</b> ' + giaiThichTL + '</div>';
       }
       html += '</div>';
     }
