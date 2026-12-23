@@ -371,11 +371,11 @@ function submitTest(isAuto) {
     var sttCau = i + 1;
     var qPoint = parseFloat(item.point) || 1.0; // Lấy điểm từng câu từ cột J trên Sheet
     maxTotalScore += qPoint;
-      
+
     if (item.type === "TN") {
       var chosen = userChoices[item.id];
       if (chosen === item.ans) {
-        mcqScore += item.point;
+        mcqScore += qPoint;
       }
       detailList.push("Q" + sttCau + ":" + (chosen !== undefined ? letters[chosen] : "Trống"));
     } else if (item.type === "TL") {
@@ -383,7 +383,7 @@ function submitTest(isAuto) {
       var rawText = inputEl ? inputEl.value.trim() : "";
       var cleanUser = normalize(rawText);
       var validList = (item.validAnswers || []).map(normalize);
-      var pt = (cleanUser !== "" && validList.indexOf(cleanUser) !== -1) ? item.point : 0.0;
+      var pt = (cleanUser !== "" && validList.indexOf(cleanUser) !== -1) ? qPoint : 0.0;
       writtenScore += pt;
 
       var summaryText = (rawText || "(Trống)") + " [" + pt + "đ]";
@@ -394,11 +394,12 @@ function submitTest(isAuto) {
       detailList.push("Q" + sttCau + ":" + summaryText);
     }
   }
-    // Làm tròn gọn gàng (tối đa 2 chữ số thập phân, bỏ số .00 thừa nếu là số nguyên hoặc .5)
+
+  // Làm tròn gọn gàng (tối đa 2 chữ số thập phân, bỏ số .00 thừa nếu là số nguyên hoặc .5)
   var formatNum = function(num) {
     return Number(num.toFixed(2)).toString();
   };
-    
+
   var finalTotal = formatNum(mcqScore + writtenScore);
   var finalMax = formatNum(maxTotalScore);
   var w1 = writtenResults[0] || { point: 0, text: "" };
@@ -509,6 +510,7 @@ function showDoneScreen(payload) {
   }
   reviewBox.innerHTML = html;
 }
+
   </script>
 </body>
 </html>
