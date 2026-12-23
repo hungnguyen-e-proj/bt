@@ -361,6 +361,7 @@ function submitTest(isAuto) {
 
   var mcqScore = 0;
   var writtenScore = 0;
+  var maxTotalScore = 0; // Biến tính tổng điểm tối đa của toàn đề
   var detailList = [];
   var letters = ["A", "B", "C", "D"];
   var writtenResults = [];
@@ -368,7 +369,9 @@ function submitTest(isAuto) {
   for (var i = 0; i < DANH_SACH_CAU_HOI.length; i++) {
     var item = DANH_SACH_CAU_HOI[i];
     var sttCau = i + 1;
-
+    var qPoint = parseFloat(item.point) || 1.0; // Lấy điểm từng câu từ cột J trên Sheet
+    maxTotalScore += qPoint;
+      
     if (item.type === "TN") {
       var chosen = userChoices[item.id];
       if (chosen === item.ans) {
@@ -391,8 +394,13 @@ function submitTest(isAuto) {
       detailList.push("Q" + sttCau + ":" + summaryText);
     }
   }
-
-  var finalTotal = (mcqScore + writtenScore).toFixed(1);
+    // Làm tròn gọn gàng (tối đa 2 chữ số thập phân, bỏ số .00 thừa nếu là số nguyên hoặc .5)
+  var formatNum = function(num) {
+    return Number(num.toFixed(2)).toString();
+  };
+    
+  var finalTotal = formatNum(mcqScore + writtenScore);
+  var finalMax = formatNum(maxTotalScore);
   var w1 = writtenResults[0] || { point: 0, text: "" };
   var w2 = writtenResults[1] || { point: 0, text: "" };
 
@@ -404,13 +412,14 @@ function submitTest(isAuto) {
     name: document.getElementById("st-name").value.trim(),
     className: document.getElementById("st-class").value.trim(),
     totalScore: finalTotal,
-    mcqScore: mcqScore.toFixed(1),
-    writtenScore: writtenScore.toFixed(1),
-    p9: w1.point.toFixed(1),
-    p10: w2.point.toFixed(1),
+    maxScore: finalMax, // Gửi kèm tổng điểm tối đa
+    mcqScore: formatNum(mcqScore),
+    writtenScore: formatNum(writtenScore),
+    p9: formatNum(w1.point),
+    p10: formatNum(w2.point),
     q9: w1.text,
     q10: w2.text,
-    details: "LUYỆN TẬP | TỔNG: " + finalTotal + "/10 | " + detailList.join(", "),
+    details: "LUYỆN TẬP | TỔNG: " + finalTotal + "/" + finalMax + " | " + detailList.join(", "),
     choices: userChoices,
     questions: DANH_SACH_CAU_HOI
   };
@@ -440,7 +449,8 @@ function showDoneScreen(payload) {
   document.getElementById("done-screen").classList.remove("hidden");
 
   document.getElementById("res-name").innerText = payload.name + " (" + payload.className + ")";
-  document.getElementById("res-score").innerText = payload.totalScore + " / 10";
+  // Hiển thị động theo tổng điểm thực tế của đề thay vì cố định / 10
+  document.getElementById("res-score").innerText = payload.totalScore + " / " + (payload.maxScore || 10);
 
   var reviewBox = document.getElementById("review-box");
   if (!reviewBox) return;
@@ -463,19 +473,13 @@ function showDoneScreen(payload) {
 
       var bg = isCorrect ? "#f0fdf4" : "#fef2f2";
       var border = isCorrect ? "#16a34a" : "#dc2626";
-      var icon = isCorrect ? "✅ Đúng" : "❌ Chưa đúng";
+      var icon = isCorrect ? "✅ Đúng (+" + item.point + "đ)" : "❌ Chưa đúng (0đ)";
 
       html += '<div style="background:' + bg + '; border-left: 4px solid ' + border + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
                 '<div style="font-weight: 600; margin-bottom: 4px;">' + item.q + '</div>' +
                 '<div>Câu trả lời của em: <strong>' + chosenText + '</strong> — ' + icon + '</div>' +
-                '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + correctText + '</div>';
-      
-      // Hiển thị thêm giải thích nếu có dữ liệu
-      var giaiThichTN = item.explain || item.explanation || item.giaithich || "";
-      if (giaiThichTN) {
-        html += '<div style="color: #334155; margin-top: 6px; font-size: 13.5px; background: rgba(255,255,255,0.7); padding: 6px 8px; border-radius: 4px;">💡 <b>Giải thích:</b> ' + giaiThichTN + '</div>';
-      }
-      html += '</div>';
+                '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + correctText + '</div>' +
+              '</div>';
 
     } else if (item.type === "TL") {
       var inputEl = document.getElementById("ans-" + item.id);
@@ -497,15 +501,8 @@ function showDoneScreen(payload) {
       html += '<div style="background:' + bgTL + '; border-left: 4px solid ' + borderTL + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
                 '<div style="font-weight: 600; margin-bottom: 4px;">' + item.q + '</div>' +
                 '<div>Câu trả lời của em: <strong>' + fullAnsTL + '</strong> — ' + iconTL + '</div>';
-      
       if (sampleAnswers) {
         html += '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + sampleAnswers + '</div>';
-      }
-
-      // Hiển thị thêm giải thích nếu có dữ liệu
-      var giaiThichTL = item.explain || item.explanation || item.giaithich || "";
-      if (giaiThichTL) {
-        html += '<div style="color: #334155; margin-top: 6px; font-size: 13.5px; background: rgba(255,255,255,0.7); padding: 6px 8px; border-radius: 4px;">💡 <b>Giải thích:</b> ' + giaiThichTL + '</div>';
       }
       html += '</div>';
     }
