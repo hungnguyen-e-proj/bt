@@ -556,53 +556,56 @@
         }
         reviewBox.innerHTML = html;
     }
-      var audioDriveHienTai = null;
-  var nutDriveHienTai = null;
+        var khungAudioHienTai = null;
+  var nutAudioHienTai = null;
 
   function phatMp3Drive(btn, fileId) {
-    // Nếu đang phát chính nút này -> Dừng lại
-    if (audioDriveHienTai && nutDriveHienTai === btn) {
-      if (!audioDriveHienTai.paused) {
-        audioDriveHienTai.pause();
-        btn.innerHTML = "▶ Tiếp tục";
-        btn.classList.remove("dang-phat");
-      } else {
-        audioDriveHienTai.play();
-        btn.innerHTML = "⏸ Đang phát...";
-        btn.classList.add("dang-phat");
-      }
+    // 1. Nếu bấm lại chính nút đang mở -> Tắt âm thanh và thu gọn nút
+    if (nutAudioHienTai === btn && khungAudioHienTai) {
+      khungAudioHienTai.remove();
+      khungAudioHienTai = null;
+      nutAudioHienTai = null;
+      btn.innerHTML = "▶ Nghe";
+      btn.classList.remove("dang-phat");
       return;
     }
 
-    // Ngắt audio của câu khác nếu đang chạy
-    if (audioDriveHienTai) {
-      audioDriveHienTai.pause();
-      audioDriveHienTai.currentTime = 0;
+    // 2. Nếu đang mở ở câu khác -> Tắt câu cũ đi
+    if (khungAudioHienTai) {
+      khungAudioHienTai.remove();
+      khungAudioHienTai = null;
     }
-    if (nutDriveHienTai) {
-      nutDriveHienTai.innerHTML = "▶ Nghe";
-      nutDriveHienTai.classList.remove("dang-phat");
+    if (nutAudioHienTai) {
+      nutAudioHienTai.innerHTML = "▶ Nghe";
+      nutAudioHienTai.classList.remove("dang-phat");
     }
 
-    // Tạo link phát MP3 trực tiếp từ Google Drive
-    var urlMp3 = "https://google.com" + fileId;
-    audioDriveHienTai = new Audio(urlMp3);
-    nutDriveHienTai = btn;
+    // 3. Tạo trình phát mini của Google Drive ngay cạnh nút bấm
+    var host = "https://" + "https://google.com";
+    var urlPreview = host + "/file/d/" + fileId + "/preview";
 
-    btn.innerHTML = "⏳ Đang tải...";
+    var box = document.createElement("span");
+    box.style.cssText = "display:inline-block; vertical-align:middle; width:190px; height:36px; overflow:hidden; border-radius:18px; margin-left:8px; background:#202124; position:relative;";
+
+    var ifr = document.createElement("iframe");
+    ifr.src = urlPreview;
+    ifr.allow = "autoplay";
+    ifr.style.cssText = "position:absolute; top:0; left:0; width:360px; height:200px; border:none; margin-top:-64px; transform:scale(0.68); transform-origin:0 32px;";
+
+    // Miếng che phần thừa bên phải để giữ khung nhỏ gọn 190px
+    var che = document.createElement("span");
+    che.style.cssText = "position:absolute; top:0; right:0; width:24px; height:100%; background:#202124; z-index:10;";
+
+    box.appendChild(ifr);
+    box.appendChild(che);
+
+    // Chèn ngay sau nút bấm
+    btn.insertAdjacentElement("afterend", box);
+    btn.innerHTML = "⏹ Tắt";
     btn.classList.add("dang-phat");
 
-    audioDriveHienTai.play().then(function() {
-      btn.innerHTML = "⏸ Đang phát...";
-    }).catch(function() {
-      btn.innerHTML = "⚠️ Lỗi tải file";
-      btn.classList.remove("dang-phat");
-    });
-
-    audioDriveHienTai.onended = function() {
-      btn.innerHTML = "▶ Nghe lại";
-      btn.classList.remove("dang-phat");
-    };
+    khungAudioHienTai = box;
+    nutAudioHienTai = btn;
   }
 
 </script>
