@@ -556,11 +556,11 @@
         }
         reviewBox.innerHTML = html;
     }
-      var khungAudioHienTai = null;
+    var khungAudioHienTai = null;
   var nutAudioHienTai = null;
 
   function phatMp3Drive(btn, fileId) {
-    // Bấm lại chính nút đang mở -> Tắt đi
+    // 1. Bấm lại chính nút đang mở -> Đóng khung nghe
     if (nutAudioHienTai === btn && khungAudioHienTai) {
       khungAudioHienTai.remove();
       khungAudioHienTai = null;
@@ -570,7 +570,7 @@
       return;
     }
 
-    // Tắt khung cũ ở câu khác nếu đang mở
+    // 2. Đóng khung nghe cũ ở câu khác nếu đang mở
     if (khungAudioHienTai) {
       khungAudioHienTai.remove();
       khungAudioHienTai = null;
@@ -583,28 +583,30 @@
     var domain = "drive" + "." + "google" + "." + "com";
     var urlPreview = "https://" + domain + "/file/d/" + fileId + "/preview";
 
-    // Tạo thanh phát mini nằm gọn bên dưới nút bấm
+    // 3. Tạo khung phát nằm gọn bên dưới nút bấm, lộ rõ nút Play & thời gian
     var box = document.createElement("div");
-    box.style.cssText = "width:100%; max-width:340px; height:44px; margin-top:6px; overflow:hidden; border-radius:10px; background:#202124; position:relative;";
+    box.style.cssText = "width:100%; max-width:360px; height:54px; margin-top:8px; overflow:hidden; border-radius:10px; background:#202124; position:relative;";
 
     var ifr = document.createElement("iframe");
     ifr.src = urlPreview;
     ifr.allow = "autoplay";
-    ifr.style.cssText = "position:absolute; top:0; left:0; width:400px; height:200px; border:none; margin-top:-56px; transform:scale(0.82); transform-origin:0 32px;";
+    ifr.style.cssText = "position:absolute; top:0; left:0; width:100%; height:200px; border:none; margin-top:-68px;";
 
+    // Miếng che góc phải chống mở tab mới
     var che = document.createElement("div");
-    che.style.cssText = "position:absolute; top:0; right:0; width:34px; height:100%; background:#202124; z-index:10;";
+    che.style.cssText = "position:absolute; top:0; right:0; width:36px; height:100%; background:#202124; z-index:10;";
 
     box.appendChild(ifr);
     box.appendChild(che);
 
     btn.insertAdjacentElement("afterend", box);
-    btn.innerHTML = "⏹ Đóng khung nghe";
+    btn.innerHTML = "⏹ Đóng khung nghe (Bấm ▶ bên dưới)";
     btn.classList.add("dang-phat");
 
     khungAudioHienTai = box;
     nutAudioHienTai = btn;
   }
+
   document.addEventListener("click", function(e) {
     var btn = e.target.closest(".btn-mp3-nho");
     if (btn && btn.getAttribute("data-id")) {
