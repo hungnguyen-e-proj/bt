@@ -556,7 +556,7 @@
         }
         reviewBox.innerHTML = html;
     }
-        var khungAudioHienTai = null;
+         var khungAudioHienTai = null;
   var nutAudioHienTai = null;
 
   function phatMp3Drive(btn, fileId) {
@@ -580,9 +580,8 @@
       nutAudioHienTai.classList.remove("dang-phat");
     }
 
-    // 3. Tạo trình phát mini của Google Drive ngay cạnh nút bấm
-    var host = "https://" + "https://google.com";
-    var urlPreview = host + "/file/d/" + fileId + "/preview";
+    // 3. Ghép link chuẩn của Google Drive (tránh lỗi nối chuỗi)
+    var urlPreview = ["https:/", "https://google.com", "file", "d", fileId, "preview"].join("/");
 
     var box = document.createElement("span");
     box.style.cssText = "display:inline-block; vertical-align:middle; width:190px; height:36px; overflow:hidden; border-radius:18px; margin-left:8px; background:#202124; position:relative;";
