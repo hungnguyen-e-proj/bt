@@ -548,6 +548,23 @@
         }
         reviewBox.innerHTML = html;
     }
+        // Tự động dừng mọi audio Google Drive khi thoát Safari, chuyển tab hoặc tắt màn hình
+    function dungTatCaAudio() {
+        var iframes = document.querySelectorAll('iframe[src*="drive"]');
+        for (var i = 0; i < iframes.length; i++) {
+            var currentSrc = iframes[i].src;
+            iframes[i].src = ""; // Xóa src để ngắt tiếng ngay lập tức trên iOS Safari
+            iframes[i].src = currentSrc; // Nạp lại trạng thái chờ ban đầu khi quay lại
+        }
+    }
+
+    document.addEventListener("visibilitychange", function() {
+        if (document.hidden) {
+            dungTatCaAudio();
+        }
+    });
+
+    window.addEventListener("pagehide", dungTatCaAudio);
 </script>
 </body>
 </html>
