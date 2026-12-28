@@ -58,28 +58,20 @@
         .note-box { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; color: #334155; margin-bottom: 16px; line-height: 1.45; }
         .ans-correct-box { margin-top: 6px; padding: 6px 10px; background: #dcfce7; color: #166534; border-radius: 5px; font-size: 14px; }
         .footer-info { text-align: center; font-size: 12px; color: #64748b; padding: 12px 16px 18px; border-top: 1px solid #f1f5f9; }
-      .btn-mp3-nho {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    margin: 4px 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: #1a73e8;
-    background: #e8f0fe;
-    border: 1px solid #bfdbfe;
-    border-radius: 20px;
-    cursor: pointer;
-    transition: all 0.2s;
-    user-select: none;
-  }
-  .btn-mp3-nho:hover { background: #d2e3fc; }
-  .btn-mp3-nho.dang-phat {
-    color: #ffffff;
-    background: #16a34a;
-    border-color: #15803d;
-  } 
+
+        /* Tối ưu khung nghe audio truyền thống trên điện thoại (chống tràn lề & không thu hẹp ô tự luận) */
+        @media (max-width: 600px) {
+            div:has(> iframe[src*="drive"]) {
+                max-width: 100% !important;
+                height: 42px !important;
+            }
+            iframe[src*="drive"] {
+                width: 125% !important;
+                margin-top: -58px !important;
+                transform: scale(0.75) !important;
+                transform-origin: 0 32px !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -556,64 +548,6 @@
         }
         reviewBox.innerHTML = html;
     }
-    var khungAudioHienTai = null;
-  var nutAudioHienTai = null;
-
-  function phatMp3Drive(btn, fileId) {
-    // 1. Bấm lại chính nút đang mở -> Đóng khung nghe
-    if (nutAudioHienTai === btn && khungAudioHienTai) {
-      khungAudioHienTai.remove();
-      khungAudioHienTai = null;
-      nutAudioHienTai = null;
-      btn.innerHTML = "▶ Nghe";
-      btn.classList.remove("dang-phat");
-      return;
-    }
-
-    // 2. Đóng khung nghe cũ ở câu khác nếu đang mở
-    if (khungAudioHienTai) {
-      khungAudioHienTai.remove();
-      khungAudioHienTai = null;
-    }
-    if (nutAudioHienTai) {
-      nutAudioHienTai.innerHTML = "▶ Nghe";
-      nutAudioHienTai.classList.remove("dang-phat");
-    }
-
-    var domain = "drive" + "." + "google" + "." + "com";
-    var urlPreview = "https://" + domain + "/file/d/" + fileId + "/preview";
-
-    // 3. Tạo khung phát nằm gọn bên dưới nút bấm, lộ rõ nút Play & thời gian
-    var box = document.createElement("div");
-    box.style.cssText = "width:100%; max-width:360px; height:54px; margin-top:8px; overflow:hidden; border-radius:10px; background:#202124; position:relative;";
-
-    var ifr = document.createElement("iframe");
-    ifr.src = urlPreview;
-    ifr.allow = "autoplay";
-    ifr.style.cssText = "position:absolute; top:0; left:0; width:100%; height:200px; border:none; margin-top:-68px;";
-
-    // Miếng che góc phải chống mở tab mới
-    var che = document.createElement("div");
-    che.style.cssText = "position:absolute; top:0; right:0; width:36px; height:100%; background:#202124; z-index:10;";
-
-    box.appendChild(ifr);
-    box.appendChild(che);
-
-    btn.insertAdjacentElement("afterend", box);
-    btn.innerHTML = "⏹ Đóng khung nghe (Bấm ▶ bên dưới)";
-    btn.classList.add("dang-phat");
-
-    khungAudioHienTai = box;
-    nutAudioHienTai = btn;
-  }
-
-  document.addEventListener("click", function(e) {
-    var btn = e.target.closest(".btn-mp3-nho");
-    if (btn && btn.getAttribute("data-id")) {
-      phatMp3Drive(btn, btn.getAttribute("data-id"));
-    }
-  });
-
 </script>
 </body>
 </html>
