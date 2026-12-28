@@ -605,6 +605,12 @@
     khungAudioHienTai = box;
     nutAudioHienTai = btn;
   }
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest(".btn-mp3-nho");
+    if (btn && btn.getAttribute("data-id")) {
+      phatMp3Drive(btn, btn.getAttribute("data-id"));
+    }
+  });
 
 </script>
 </body>
