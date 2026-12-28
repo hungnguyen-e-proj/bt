@@ -208,25 +208,60 @@
 
     window.addEventListener("pagehide", dungTatCaAudio);
         var speechTimeoutId = null;
+    // =========================================================================
+    // ÉP GIỌNG AI TÁCH NHỊP CHUẨN CHO MỌI NÚT LOA (ĐÁNH CHẶN TRỰC TIẾP)
+    // =========================================================================
+    var speechTimeoutId = null;
+    var originalSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
 
-    function dungTatCaAudio() {
+    window.speechSynthesis.speak = function(utterance) {
+        if (!utterance || !utterance.text) return;
+
+        // Xóa hàng đợi cũ và nhịp chờ cũ
+        window.speechSynthesis.cancel();
         if (speechTimeoutId) clearTimeout(speechTimeoutId);
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-        }
-        var iframes = document.querySelectorAll('iframe[src*="drive"]');
-        for (var i = 0; i < iframes.length; i++) {
-            var currentSrc = iframes[i].src;
-            iframes[i].src = "";
-            iframes[i].src = currentSrc;
-        }
-    }
 
-    document.addEventListener("visibilitychange", function() {
-        if (document.hidden) {
-            dungTatCaAudio();
+        var rawText = String(utterance.text);
+
+        // Xử lý triệt để lỗi dính chữ: "A. overlook B. bamboo Cigloo, Dschoolwork"
+        var formattedText = rawText
+            .replace(/([a-z0-9\?\!\.])\s*([A-D])(?=[\.\:\)\s])/g, "$1 | Option $2: ")
+            .replace(/(^|\s)([A-D])[\.\:\)]\s*/g, " | Option $2: ")
+            .replace(/([,\;])\s*([A-D])(?=[a-z])/g, " | Option $2: ");
+
+        var parts = formattedText.split("|").map(function(s) {
+            return s.replace(/^[\.\,\:\;\s]+/, "").trim();
+        }).filter(function(s) {
+            return s.length > 0;
+        });
+
+        // Nếu chỉ có 1 câu ngắn thì đọc thẳng luôn
+        if (parts.length <= 1) {
+            utterance.rate = utterance.rate || 0.9;
+            originalSpeak(utterance);
+            return;
         }
-    });
+
+        // Đọc tuần tự từng đáp án và nghỉ 0.6 giây sau mỗi phần
+        var idx = 0;
+        function speakNext() {
+            if (idx >= parts.length) return;
+            var u = new SpeechSynthesisUtterance(parts[idx]);
+            u.lang = utterance.lang || "en-US";
+            u.rate = 0.88; // Tốc độ chậm vừa phải cho học sinh nghe rõ
+            u.pitch = utterance.pitch || 1;
+            u.volume = utterance.volume || 1;
+
+            u.onend = function() {
+                idx++;
+                speechTimeoutId = setTimeout(speakNext, 600);
+            };
+            originalSpeak(u);
+        }
+
+        speakNext();
+    };
+    // =========================================================================
 
     window.addEventListener("pagehide", dungTatCaAudio);
 
