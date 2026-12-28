@@ -207,6 +207,76 @@
     });
 
     window.addEventListener("pagehide", dungTatCaAudio);
+        var speechTimeoutId = null;
+
+    function dungTatCaAudio() {
+        if (speechTimeoutId) clearTimeout(speechTimeoutId);
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+        var iframes = document.querySelectorAll('iframe[src*="drive"]');
+        for (var i = 0; i < iframes.length; i++) {
+            var currentSrc = iframes[i].src;
+            iframes[i].src = "";
+            iframes[i].src = currentSrc;
+        }
+    }
+
+    document.addEventListener("visibilitychange", function() {
+        if (document.hidden) {
+            dungTatCaAudio();
+        }
+    });
+
+    window.addEventListener("pagehide", dungTatCaAudio);
+
+    // =========================================================================
+    // HÀM ĐỌC GIỌNG AI TÁCH NHỊP CHUẨN CHO CÂU HỎI & ĐÁP ÁN A, B, C, D
+    // =========================================================================
+    function docVanBan(rawText, rate) {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        if (speechTimeoutId) clearTimeout(speechTimeoutId);
+
+        // Tách riêng các đáp án A, B, C, D để tránh dính chữ (Cigloo, Dschoolwork)
+        var formattedText = String(rawText || "")
+            .replace(/\s*([A-D])[\.\:\)]\s*/g, " | Option $1: ")
+            .replace(/([a-zA-Z0-9])\s*\|\s*Option/g, "$1. | Option");
+
+        var parts = formattedText.split("|").map(function(s) {
+            return s.trim();
+        }).filter(function(s) {
+            return s.length > 0;
+        });
+
+        var idx = 0;
+        function speakNext() {
+            if (idx >= parts.length) return;
+            var u = new SpeechSynthesisUtterance(parts[idx]);
+            u.lang = "en-US";
+            u.rate = rate || 0.9;
+
+            u.onend = function() {
+                idx++;
+                // Dừng nghỉ 0.55 giây giữa mỗi đáp án A, B, C, D
+                speechTimeoutId = setTimeout(speakNext, 550);
+            };
+            window.speechSynthesis.speak(u);
+        }
+
+        speakNext();
+    }
+
+    // Bí danh dự phòng nếu nút loa trong Sheet gọi bằng tên khác
+    var speakText = docVanBan;
+    var docTiengAnh = docVanBan;
+    var readText = docVanBan;
+    // =========================================================================
+
+    window.onload = function() {
+        loadStudentsFromSheet();
+    };
+
     // =========================================================================
 
     window.onload = function() {
