@@ -607,6 +607,21 @@
     khungAudioHienTai = box;
     nutAudioHienTai = btn;
   }
+  // Tự động kích hoạt nút bấm kể cả khi hệ thống xóa thuộc tính onclick
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest(".btn-mp3-nho");
+    if (!btn) return;
+    
+    // Lấy ID từ thuộc tính data-id hoặc onclick nếu còn
+    var fileId = btn.getAttribute("data-id");
+    if (!fileId) {
+      var match = (btn.getAttribute("onclick") || "").match(/['"]([a-zA-Z0-9_-]{20,})['"]/);
+      if (match) fileId = match[1];
+    }
+    if (fileId) {
+      phatMp3Drive(btn, fileId);
+    }
+  });
 
 </script>
 </body>
