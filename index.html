@@ -224,10 +224,34 @@
         var rawText = String(utterance.text);
 
         // Xử lý triệt để lỗi dính chữ: "A. overlook B. bamboo Cigloo, Dschoolwork"
-        var formattedText = rawText
-            .replace(/([a-z0-9\?\!\.])\s*([A-D])(?=[\.\:\)\s])/g, "$1 | Option $2: ")
+                var formattedText = String(rawText || "")
+            // BƯỚC 0: DỌN SẠCH KHOẢNG TRẮNG THƯỜNG & KHOẢNG TRẮNG ẢO (TỪ WORD / WEB / HTML)
+            .replace(/&nbsp;|&#160;/gi, " ")                             // Đổi mã khoảng trắng HTML thành dấu cách thường
+            .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")                // Xóa sạch khoảng trắng ảo không độ rộng (Zero-Width Space)
+            .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\t\r\n]+/g, " ") // Quy đổi mọi khoảng trắng đặc biệt, tab, xuống dòng về 1 dấu cách chuẩn
+            .replace(/\s{2,}/g, " ")                                    // Gộp nhiều dấu cách liên tiếp thành 1 dấu cách duy nhất
+            .trim()
+
+            // BƯỚC 1: Xử lý chỗ trống điền từ (____)
+            .replace(/_{2,}/g, " ... ")
+
+            // BƯỚC 2: Tách đáp án A, B, C, D (kể cả khi dính chữ không dấu chấm)
+            .replace(/([a-z0-9\?\!\.\,])\s*([A-D])(?=[\.\:\)\s]|[a-z])/g, "$1 | Option $2: ")
             .replace(/(^|\s)([A-D])[\.\:\)]\s*/g, " | Option $2: ")
-            .replace(/([,\;])\s*([A-D])(?=[a-z])/g, " | Option $2: ");
+            .replace(/(^|\s)([A-D])(?=[a-z]{2,})/g, " | Option $2: ")
+
+            // BƯỚC 3: Tách số thứ tự câu hỏi dính chữ (vd: 1.Listen -> 1. Listen)
+            .replace(/(^|\s)(\d+[\.\:\)])([a-zA-Z])/g, "$1$2 $3")
+
+            // BƯỚC 4: Thêm dấu cách sau dấu câu bị dính (vd: yes,no -> yes, no)
+            .replace(/([,\;\?\!])([a-zA-Z])/g, "$1 $2")
+            .replace(/([a-z])\.([A-Z])/g, "$1. $2")
+
+            // BƯỚC 5: Tách dấu gạch chéo (vd: and/or -> and, or)
+            .replace(/([a-zA-Z])\/([a-zA-Z])/g, "$1, $2")
+
+            // BƯỚC 6: Chốt dấu chấm kết thúc trước mỗi Option để ngắt nhịp
+            .replace(/([a-zA-Z0-9])\s*\|\s*Option/g, "$1. | Option");
 
         var parts = formattedText.split("|").map(function(s) {
             return s.replace(/^[\.\,\:\;\s]+/, "").trim();
