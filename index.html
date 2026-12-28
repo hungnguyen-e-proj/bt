@@ -58,6 +58,28 @@
         .note-box { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; color: #334155; margin-bottom: 16px; line-height: 1.45; }
         .ans-correct-box { margin-top: 6px; padding: 6px 10px; background: #dcfce7; color: #166534; border-radius: 5px; font-size: 14px; }
         .footer-info { text-align: center; font-size: 12px; color: #64748b; padding: 12px 16px 18px; border-top: 1px solid #f1f5f9; }
+      .btn-mp3-nho {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    margin: 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a73e8;
+    background: #e8f0fe;
+    border: 1px solid #bfdbfe;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .btn-mp3-nho:hover { background: #d2e3fc; }
+  .btn-mp3-nho.dang-phat {
+    color: #ffffff;
+    background: #16a34a;
+    border-color: #15803d;
+  } 
     </style>
 </head>
 <body>
@@ -534,6 +556,55 @@
         }
         reviewBox.innerHTML = html;
     }
+      var audioDriveHienTai = null;
+  var nutDriveHienTai = null;
+
+  function phatMp3Drive(btn, fileId) {
+    // Nếu đang phát chính nút này -> Dừng lại
+    if (audioDriveHienTai && nutDriveHienTai === btn) {
+      if (!audioDriveHienTai.paused) {
+        audioDriveHienTai.pause();
+        btn.innerHTML = "▶ Tiếp tục";
+        btn.classList.remove("dang-phat");
+      } else {
+        audioDriveHienTai.play();
+        btn.innerHTML = "⏸ Đang phát...";
+        btn.classList.add("dang-phat");
+      }
+      return;
+    }
+
+    // Ngắt audio của câu khác nếu đang chạy
+    if (audioDriveHienTai) {
+      audioDriveHienTai.pause();
+      audioDriveHienTai.currentTime = 0;
+    }
+    if (nutDriveHienTai) {
+      nutDriveHienTai.innerHTML = "▶ Nghe";
+      nutDriveHienTai.classList.remove("dang-phat");
+    }
+
+    // Tạo link phát MP3 trực tiếp từ Google Drive
+    var urlMp3 = "https://google.com" + fileId;
+    audioDriveHienTai = new Audio(urlMp3);
+    nutDriveHienTai = btn;
+
+    btn.innerHTML = "⏳ Đang tải...";
+    btn.classList.add("dang-phat");
+
+    audioDriveHienTai.play().then(function() {
+      btn.innerHTML = "⏸ Đang phát...";
+    }).catch(function() {
+      btn.innerHTML = "⚠️ Lỗi tải file";
+      btn.classList.remove("dang-phat");
+    });
+
+    audioDriveHienTai.onended = function() {
+      btn.innerHTML = "▶ Nghe lại";
+      btn.classList.remove("dang-phat");
+    };
+  }
+
 </script>
 </body>
 </html>
