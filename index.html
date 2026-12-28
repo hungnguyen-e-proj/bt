@@ -581,7 +581,8 @@
     }
 
     // 3. Ghép link chuẩn của Google Drive (tránh lỗi nối chuỗi)
-    var urlPreview = ["https:/", "https://google.com", "file", "d", fileId, "preview"].join("/");
+    var domain = "drive" + "." + "google" + "." + "com";
+    var urlPreview = "https://" + domain + "/file/d/" + fileId + "/preview";
 
     var box = document.createElement("span");
     box.style.cssText = "display:inline-block; vertical-align:middle; width:190px; height:36px; overflow:hidden; border-radius:18px; margin-left:8px; background:#202124; position:relative;";
