@@ -59,16 +59,44 @@
         .ans-correct-box { margin-top: 6px; padding: 6px 10px; background: #dcfce7; color: #166534; border-radius: 5px; font-size: 14px; }
         .footer-info { text-align: center; font-size: 12px; color: #64748b; padding: 12px 16px 18px; border-top: 1px solid #f1f5f9; }
 
-        /* Tối ưu khung nghe audio truyền thống trên điện thoại (chống tràn lề & không thu hẹp ô tự luận) */
+        /* Nút loa SVG đồng nhất 100% giữa PC và điện thoại */
+        .btn-loa {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            margin-right: 6px;
+            padding: 0;
+            vertical-align: middle;
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            border-radius: 50%;
+            color: #0f766e;
+            cursor: pointer;
+            opacity: 0.35;
+            transition: opacity 0.2s, transform 0.15s;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-loa:hover { opacity: 0.85; }
+        .btn-loa.dang-doc {
+            opacity: 1 !important;
+            background: #0f766e;
+            color: #ffffff;
+            transform: scale(1.08);
+        }
+
+        /* Tối ưu khung nghe audio Google Drive trên điện thoại (chống tràn lề & không thu hẹp ô tự luận) */
         @media (max-width: 600px) {
             div:has(> iframe[src*="drive"]) {
                 max-width: 100% !important;
-                height: 60px !important;
+                height: 42px !important;
             }
             iframe[src*="drive"] {
                 width: 125% !important;
-                margin-top: 12px !important;
-                transform: scale(0.78) !important;
+                margin-top: -58px !important;
+                transform: scale(0.75) !important;
                 transform-origin: 0 32px !important;
             }
         }
@@ -175,6 +203,9 @@
     var userChoices = {};
     var timeLeft = DEFAULT_MINUTES * 60;
     var timerId = null;
+    var currentSpeechTimer = null;
+    var airplayKeepAliveTimer = null;
+    var utteranceGiuThamChieu = null; // Giữ tham chiếu chống Safari thu hồi bộ nhớ giữa chừng
 
     function normalize(str) {
         return String(str || "")
@@ -185,12 +216,32 @@
             .trim();
     }
 
+    // Nạp sẵn danh sách giọng đọc cho Safari (iOS/macOS) và Chrome/Edge
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = function() {
+            window.speechSynthesis.getVoices();
+        };
+    }
+
     // =========================================================================
-    // TỰ ĐỘNG NGẮT ÂM THANH KHI THOÁT SAFARI, CHUYỂN TAB, KHÓA MÀN HÌNH HOẶC NỘP BÀI
+    // TỰ ĐỘNG NGẮT TOÀN BỘ ÂM THANH KHI THOÁT SAFARI, CHUYỂN TAB HOẶC NỘP BÀI
     // =========================================================================
     function dungTatCaAudio() {
+        if (currentSpeechTimer) {
+            clearTimeout(currentSpeechTimer);
+            currentSpeechTimer = null;
+        }
+        if (airplayKeepAliveTimer) {
+            clearInterval(airplayKeepAliveTimer);
+            airplayKeepAliveTimer = null;
+        }
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
+        }
+        var allBtns = document.querySelectorAll(".btn-loa");
+        for (var b = 0; b < allBtns.length; b++) {
+            allBtns[b].classList.remove("dang-doc");
         }
         var iframes = document.querySelectorAll('iframe[src*="drive"]');
         for (var i = 0; i < iframes.length; i++) {
@@ -207,135 +258,169 @@
     });
 
     window.addEventListener("pagehide", dungTatCaAudio);
-        var speechTimeoutId = null;
+
     // =========================================================================
-    // ÉP GIỌNG AI TÁCH NHỊP CHUẨN CHO MỌI NÚT LOA (ĐÁNH CHẶN TRỰC TIẾP)
+    // HÀM ĐỌC AI ĐỒNG BỘ GIỮA PC & IPHONE/SAFARI (HỖ TRỢ AIRPLAY RA TV)
     // =========================================================================
-    var speechTimeoutId = null;
-    var originalSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+    function chonGiongTiengAnhChuan() {
+        var voices = window.speechSynthesis.getVoices() || [];
+        var enVoice = null;
 
-    window.speechSynthesis.speak = function(utterance) {
-        if (!utterance || !utterance.text) return;
+        // Ưu tiên các giọng tiếng Anh tự nhiên trên Windows/Chrome & Apple Safari (iOS/macOS)
+        var uuTien = [
+            "Aria", "Jenny", "Google US English", "Samantha",
+            "Daniel", "Karen", "Moira", "Alex", "Tessa", "Zira"
+        ];
 
-        // Xóa hàng đợi cũ và nhịp chờ cũ
-        window.speechSynthesis.cancel();
-        if (speechTimeoutId) clearTimeout(speechTimeoutId);
-
-        var rawText = String(utterance.text);
-
-        // Xử lý triệt để lỗi dính chữ: "A. overlook B. bamboo Cigloo, Dschoolwork"
-                var formattedText = String(rawText || "")
-            // BƯỚC 0: DỌN SẠCH KHOẢNG TRẮNG THƯỜNG & KHOẢNG TRẮNG ẢO (TỪ WORD / WEB / HTML)
-            .replace(/&nbsp;|&#160;/gi, " ")                             // Đổi mã khoảng trắng HTML thành dấu cách thường
-            .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")                // Xóa sạch khoảng trắng ảo không độ rộng (Zero-Width Space)
-            .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\t\r\n]+/g, " ") // Quy đổi mọi khoảng trắng đặc biệt, tab, xuống dòng về 1 dấu cách chuẩn
-            .replace(/\s{2,}/g, " ")                                    // Gộp nhiều dấu cách liên tiếp thành 1 dấu cách duy nhất
-            .trim()
-
-            // BƯỚC 1: Xử lý chỗ trống điền từ (____)
-            .replace(/_{2,}/g, " ... ")
-
-            // BƯỚC 2: Tách đáp án A, B, C, D (kể cả khi dính chữ không dấu chấm)
-            .replace(/([a-z0-9\?\!\.\,])\s*([A-D])(?=[\.\:\)\s]|[a-z])/g, "$1 | Option $2: ")
-            .replace(/(^|\s)([A-D])[\.\:\)]\s*/g, " | Option $2: ")
-            .replace(/(^|\s)([A-D])(?=[a-z]{2,})/g, " | Option $2: ")
-
-            // BƯỚC 3: Tách số thứ tự câu hỏi dính chữ (vd: 1.Listen -> 1. Listen)
-            .replace(/(^|\s)(\d+[\.\:\)])([a-zA-Z])/g, "$1$2 $3")
-
-            // BƯỚC 4: Thêm dấu cách sau dấu câu bị dính (vd: yes,no -> yes, no)
-            .replace(/([,\;\?\!])([a-zA-Z])/g, "$1 $2")
-            .replace(/([a-z])\.([A-Z])/g, "$1. $2")
-
-            // BƯỚC 5: Tách dấu gạch chéo (vd: and/or -> and, or)
-            .replace(/([a-zA-Z])\/([a-zA-Z])/g, "$1, $2")
-
-            // BƯỚC 6: Chốt dấu chấm kết thúc trước mỗi Option để ngắt nhịp
-            .replace(/([a-zA-Z0-9])\s*\|\s*Option/g, "$1. | Option");
-
-        var parts = formattedText.split("|").map(function(s) {
-            return s.replace(/^[\.\,\:\;\s]+/, "").trim();
-        }).filter(function(s) {
-            return s.length > 0;
-        });
-
-        // Nếu chỉ có 1 câu ngắn thì đọc thẳng luôn
-        if (parts.length <= 1) {
-            utterance.rate = utterance.rate || 0.9;
-            originalSpeak(utterance);
-            return;
+        for (var u = 0; u < uuTien.length; u++) {
+            for (var v = 0; v < voices.length; v++) {
+                var vName = voices[v].name || "";
+                // Loại bỏ các giọng bị đánh dấu không hỗ trợ phát cục bộ khi dùng AirPlay nếu có giọng tốt hơn
+                if (vName.indexOf(uuTien[u]) !== -1) {
+                    enVoice = voices[v];
+                    break;
+                }
+            }
+            if (enVoice) break;
         }
 
-        // Đọc tuần tự từng đáp án và nghỉ 0.6 giây sau mỗi phần
-        var idx = 0;
-        function speakNext() {
-            if (idx >= parts.length) return;
-            var u = new SpeechSynthesisUtterance(parts[idx]);
-            u.lang = utterance.lang || "en-US";
-            u.rate = 0.88; // Tốc độ chậm vừa phải cho học sinh nghe rõ
-            u.pitch = utterance.pitch || 1;
-            u.volume = utterance.volume || 1;
-
-            u.onend = function() {
-                idx++;
-                speechTimeoutId = setTimeout(speakNext, 600);
-            };
-            originalSpeak(u);
+        // Dự phòng: Lấy giọng tiếng Anh mặc định của hệ thống (tương thích tốt nhất khi xuất AirPlay ra TV)
+        if (!enVoice) {
+            for (var k = 0; k < voices.length; k++) {
+                var lang = (voices[k].lang || "").toLowerCase();
+                if ((lang === "en-us" || lang === "en_us" || lang.indexOf("en") === 0) && voices[k].localService) {
+                    enVoice = voices[k];
+                    break;
+                }
+            }
         }
-
-        speakNext();
-    };
-    // =========================================================================
-
-    window.addEventListener("pagehide", dungTatCaAudio);
-
-    // =========================================================================
-    // HÀM ĐỌC GIỌNG AI TÁCH NHỊP CHUẨN CHO CÂU HỎI & ĐÁP ÁN A, B, C, D
-    // =========================================================================
-    function docVanBan(rawText, rate) {
-        if (!('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        if (speechTimeoutId) clearTimeout(speechTimeoutId);
-
-        // Tách riêng các đáp án A, B, C, D để tránh dính chữ (Cigloo, Dschoolwork)
-        var formattedText = String(rawText || "")
-            .replace(/\s*([A-D])[\.\:\)]\s*/g, " | Option $1: ")
-            .replace(/([a-zA-Z0-9])\s*\|\s*Option/g, "$1. | Option");
-
-        var parts = formattedText.split("|").map(function(s) {
-            return s.trim();
-        }).filter(function(s) {
-            return s.length > 0;
-        });
-
-        var idx = 0;
-        function speakNext() {
-            if (idx >= parts.length) return;
-            var u = new SpeechSynthesisUtterance(parts[idx]);
-            u.lang = "en-US";
-            u.rate = rate || 0.9;
-
-            u.onend = function() {
-                idx++;
-                // Dừng nghỉ 0.55 giây giữa mỗi đáp án A, B, C, D
-                speechTimeoutId = setTimeout(speakNext, 550);
-            };
-            window.speechSynthesis.speak(u);
+        if (!enVoice) {
+            for (var m = 0; m < voices.length; m++) {
+                var lang2 = (voices[m].lang || "").toLowerCase();
+                if (lang2 === "en-us" || lang2 === "en_us" || lang2.indexOf("en") === 0) {
+                    enVoice = voices[m];
+                    break;
+                }
+            }
         }
-
-        speakNext();
+        return enVoice;
     }
 
-    // Bí danh dự phòng nếu nút loa trong Sheet gọi bằng tên khác
-    var speakText = docVanBan;
-    var docTiengAnh = docVanBan;
-    var readText = docVanBan;
-    // =========================================================================
+    function docCauHoiTheoIndex(btn) {
+        if (!('speechSynthesis' in window)) return;
+        var idx = parseInt(btn.getAttribute("data-idx"), 10);
+        var item = DANH_SACH_CAU_HOI[idx];
+        if (!item) return;
 
-    window.onload = function() {
-        loadStudentsFromSheet();
-    };
+        var dangDocNutNay = btn.classList.contains("dang-doc");
+        dungTatCaAudio();
+        if (dangDocNutNay) return;
 
+        var CHO_TRUOC_KHI_DOC = 100;
+        var DIEM_DUNG_MS      = 160; // Nghỉ 0.16s giữa A, B, C, D và từ vựng để không dính chữ
+
+        var lamSach = function(str) {
+            var s = String(str || "")
+                .replace(/<[^>]*>/g, "")
+                .replace(/&nbsp;?/gi, " ")
+                .replace(/[\u00A0\u200B-\u200D\uFEFF\u00AD]/g, " ");
+            var d = document.createElement("div");
+            d.innerHTML = s;
+            return (d.textContent || d.innerText || "").replace(/\s+/g, " ").trim();
+        };
+
+        var words = [];
+        if (item.opts && item.opts.length > 0) {
+            for (var j = 0; j < item.opts.length; j++) {
+                var w = lamSach(item.opts[j]).replace(/^[A-D]\s*[\.\)]\s*/i, "").trim().toLowerCase();
+                if (w) words.push(w);
+            }
+        }
+
+        var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
+        var danhSachDoc = [];
+        var nhan = ["A", "B", "C", "D"];
+
+        if (words.length > 0 && (qClean === "" || /\bA\s*[\.\)]/i.test(qClean))) {
+            for (var m = 0; m < words.length; m++) {
+                if (nhan[m]) {
+                    danhSachDoc.push(nhan[m] + ".");
+                }
+                danhSachDoc.push(words[m] + ".");
+            }
+        } else {
+            var cauThuong = qClean.replace(/(^|[\s\-–—]+)[AB]\s*:\s*/gi, ". ").replace(/[_…]+/g, ", ");
+            if (cauThuong) danhSachDoc.push(cauThuong);
+        }
+
+        if (danhSachDoc.length === 0) return;
+
+        // Đánh thức bộ tổng hợp âm thanh trên Safari (đặc biệt khi đang kết nối AirPlay ra TV)
+        try {
+            window.speechSynthesis.resume();
+        } catch (e) {}
+
+        var enVoice = chonGiongTiengAnhChuan();
+        btn.classList.add("dang-doc");
+
+        // Giữ luồng âm thanh không bị Safari/AirPlay tự động tạm dừng giữa câu
+        airplayKeepAliveTimer = setInterval(function() {
+            if (window.speechSynthesis.paused) {
+                window.speechSynthesis.resume();
+            }
+        }, 250);
+
+        var step = 0;
+
+        function docTiep() {
+            if (step >= danhSachDoc.length) {
+                dungTatCaAudio();
+                return;
+            }
+
+            var msg = new SpeechSynthesisUtterance(danhSachDoc[step]);
+            utteranceGiuThamChieu = msg;
+            msg.lang = "en-US";
+            msg.rate = 0.85;
+            msg.pitch = 1.05;
+            msg.volume = 1.0;
+            if (enVoice) msg.voice = enVoice;
+
+            var daChuyenBuoc = false;
+            var chuyenBuocTiep = function() {
+                if (daChuyenBuoc) return;
+                daChuyenBuoc = true;
+                step++;
+                if (step < danhSachDoc.length) {
+                    currentSpeechTimer = setTimeout(docTiep, DIEM_DUNG_MS);
+                } else {
+                    dungTatCaAudio();
+                }
+            };
+
+            msg.onend = chuyenBuocTiep;
+            msg.onerror = function() {
+                // Nếu giọng ưu tiên bị lỗi khi xuất AirPlay ra TV -> Thử lại bằng giọng hệ thống mặc định
+                if (enVoice) {
+                    enVoice = null;
+                    var fallbackMsg = new SpeechSynthesisUtterance(danhSachDoc[step]);
+                    utteranceGiuThamChieu = fallbackMsg;
+                    fallbackMsg.lang = "en-US";
+                    fallbackMsg.rate = 0.85;
+                    fallbackMsg.volume = 1.0;
+                    fallbackMsg.onend = chuyenBuocTiep;
+                    fallbackMsg.onerror = function() { dungTatCaAudio(); };
+                    window.speechSynthesis.speak(fallbackMsg);
+                } else {
+                    dungTatCaAudio();
+                }
+            };
+
+            window.speechSynthesis.speak(msg);
+        }
+
+        currentSpeechTimer = setTimeout(docTiep, CHO_TRUOC_KHI_DOC);
+    }
     // =========================================================================
 
     window.onload = function() {
@@ -476,13 +561,17 @@
 
                 var body = document.getElementById("quiz-body");
                 var html = "";
+                var svgLoa = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
 
                 for (var i = 0; i < DANH_SACH_CAU_HOI.length; i++) {
                     var item = DANH_SACH_CAU_HOI[i];
                     if (item.part) {
                         html += '<div class="sec-title">' + item.part + '</div>';
                     }
-                    html += '<div class="q-box"><div class="q-text">' + item.q + '</div>';
+                    var coAudioDrive = String(item.q || "").indexOf("drive.google.com") !== -1;
+                    var nutLoaHtml = coAudioDrive ? "" : ('<button type="button" class="btn-loa" data-idx="' + i + '" onclick="docCauHoiTheoIndex(this)" title="Nghe đọc">' + svgLoa + '</button>');
+
+                    html += '<div class="q-box"><div class="q-text">' + nutLoaHtml + item.q + '</div>';
 
                     if (item.type === "TN") {
                         for (var j = 0; j < item.opts.length; j++) {
@@ -538,7 +627,7 @@
     }
 
     function confirmSubmit() {
-        if (confirm("Em có chắc chắn muốn nộp bài để xem điểm và đáp án không?")) {
+        if (confirm("Em CÓ CHẮC CHẮN MUỐN NỘP BÀI để xem điểm và đáp án không?")) {
             submitTest(false);
         }
     }
