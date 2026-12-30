@@ -104,7 +104,6 @@
             outline: none;
         }
 
-        /* Tối ưu khung nghe audio Google Drive trên điện thoại */
         @media (max-width: 600px) {
             div:has(> iframe[src*="drive"]) {
                 max-width: 100% !important;
@@ -234,9 +233,6 @@
             .trim();
     }
 
-    // =========================================================================
-    // TỰ ĐỘNG NGẮT TOÀN BỘ ÂM THANH KHI THOÁT SAFARI, CHUYỂN TAB HOẶC NỘP BÀI
-    // =========================================================================
     function dungTatCaAudio() {
         dangDocId = null;
         if (currentSpeechTimer) {
@@ -278,14 +274,13 @@
     window.addEventListener("pagehide", dungTatCaAudio);
 
     // =========================================================================
-    // KHÓA CỨNG GIỌNG TIẾNG ANH MỸ (CẤM TUYỆT ĐỐI GIỌNG VIỆT NAM "Linh" / "An" / "vi-VN")
+    // CHỈ HIỆN NÚT LOA AI KHI CỘT AUDIO TRÊN GOOGLE SHEETS CÓ GÕ CHỮ "AI"
     // =========================================================================
     function timGiongTiengAnhTuyetDoi() {
         if (!('speechSynthesis' in window)) return null;
         var voices = window.speechSynthesis.getVoices() || [];
         if (voices.length === 0) return null;
 
-        // 1. Lọc danh sách các giọng tiếng Anh thật sự, loại bỏ 100% giọng tiếng Việt
         var dsAnh = [];
         for (var i = 0; i < voices.length; i++) {
             var lang = (voices[i].lang || "").toLowerCase().replace("_", "-");
@@ -299,7 +294,6 @@
         }
         if (dsAnh.length === 0) return null;
 
-        // 2. Ưu tiên các giọng Mỹ chuẩn trên iPhone/Safari, Android/Chrome, Windows/Edge
         var uuTien = [
             "samantha", "google us english", "alex", "nicky", "allison", "ava",
             "microsoft aria", "microsoft jenny", "microsoft zira", "daniel", "karen"
@@ -312,7 +306,6 @@
             }
         }
 
-        // 3. Ưu tiên giọng en-US bất kỳ
         for (var k = 0; k < dsAnh.length; k++) {
             var l = (dsAnh[k].lang || "").toLowerCase().replace("_", "-");
             if (l === "en-us") return dsAnh[k];
@@ -359,7 +352,6 @@
 
         var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
         var danhSachDoc = [];
-        // Dùng từ đồng âm tiếng Anh ("Ay,", "Bee,", "See,", "Dee,") để không bao giờ bị đọc thành "a, bờ, cờ"
         var nhanChuCai = ["Ay,", "Bee,", "See,", "Dee,"];
 
         if (words.length > 0 && (qClean === "" || /^A\s*[\.\)]/i.test(qClean))) {
@@ -444,7 +436,6 @@
             window.speechSynthesis.speak(msg);
         }
 
-        // Nếu lần đầu mở trên điện thoại trình duyệt chưa nạp xong giọng -> đợi 80ms để khóa đúng giọng tiếng Anh
         if (window.speechSynthesis.getVoices().length === 0) {
             currentSpeechTimer = setTimeout(docTiep, 80);
         } else {
@@ -454,15 +445,16 @@
     // =========================================================================
 
     function taoThanhPhatAudio(rawAudio) {
-        var url = String(rawAudio || "").trim();
-        if (!url) return "";
+        var val = String(rawAudio || "").trim();
+        // Nếu trống hoặc chỉ là từ khóa "AI" -> Không vẽ khung MP3
+        if (!val || val.toUpperCase() === "AI") return "";
 
-        if (url.indexOf("<") !== -1) {
-            return '<div class="audio-player-box">' + url + '</div>';
+        if (val.indexOf("<") !== -1) {
+            return '<div class="audio-player-box">' + val + '</div>';
         }
 
-        var matchDrive = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-        if (url.indexOf("drive.google.com") !== -1 && matchDrive) {
+        var matchDrive = val.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (val.indexOf("drive.google.com") !== -1 && matchDrive) {
             var previewUrl = "https://drive.google.com/file/d/" + matchDrive[1] + "/preview";
             return '<div style="width:100%; max-width:380px; height:56px; margin:8px auto; overflow:hidden; position:relative; background:#e8f0fe; border:1px solid #bfdbfe;">' +
                    '<iframe src="' + previewUrl + '" style="width:100%; height:64px; border:none; margin-top:0px;"></iframe>' +
@@ -472,7 +464,7 @@
 
         return '<div class="audio-player-box">' +
                '<span style="font-size:18px;">🎧</span>' +
-               '<audio controls preload="none" src="' + url + '" onplay="if('speechSynthesis' in window) window.speechSynthesis.cancel();"></audio>' +
+               '<audio controls preload="none" src="' + val + '" onplay="if('speechSynthesis' in window) window.speechSynthesis.cancel();"></audio>' +
                '</div>';
     }
 
@@ -621,9 +613,12 @@
                     if (item.part) {
                         html += '<div class="sec-title">' + item.part + '</div>';
                     }
-                    var coAudioDrive = String(item.q || "").indexOf("drive.google.com") !== -1;
-                    var nutLoaHtml = coAudioDrive ? "" : ('<button type="button" class="btn-loa" data-idx="' + i + '" onclick="docCauHoiTheoIndex(this)" title="Nghe đọc">' + svgLoa + '</button>');
-                    var thanhMp3Html = taoThanhPhatAudio(item.audio);
+
+                    // CHỈ HIỆN NÚT LOA AI KHI CỘT AUDIO TRÊN GOOGLE SHEETS CÓ GÕ CHỮ "AI" (KHÔNG PHÂN BIỆT HOA/THƯỜNG)
+                    var giaTriAudio = String(item.audio || "").trim().toUpperCase();
+                    var batAI = (giaTriAudio === "AI");
+                    var nutLoaHtml = batAI ? ('<button type="button" class="btn-loa" data-idx="' + i + '" onclick="docCauHoiTheoIndex(this)" title="Nghe AI đọc">' + svgLoa + '</button>') : "";
+                    var thanhMp3Html = batAI ? "" : taoThanhPhatAudio(item.audio);
 
                     html += '<div class="q-box"><div class="q-text">' + nutLoaHtml + item.q + '</div>' + thanhMp3Html;
 
