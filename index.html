@@ -291,11 +291,26 @@
         });
     }
 
-    function docAI(text) {
+        function docAI(text) {
         if (!('speechSynthesis' in window)) return;
-        var u = new SpeechSynthesisUtterance(text);
+        // Đổi A. B. C. D. thành phiên âm tiếng Anh chuẩn để Safari/iOS không đọc thành Cờ, Bờ, Dờ
+        var cleanText = String(text || "")
+            .replace(/\bA[\.\:\)]\s*/g, "Ay, ")
+            .replace(/\bB[\.\:\)]\s*/g, "Bee, ")
+            .replace(/\bC[\.\:\)]\s*/g, "See, ")
+            .replace(/\bD[\.\:\)]\s*/g, "Dee, ");
+
+        var u = new SpeechSynthesisUtterance(cleanText);
         u.lang = "en-US";
-        u.rate = 0.92;
+        u.rate = 0.90;
+
+        // Ép chọn giọng tiếng Anh bản xứ nếu máy có sẵn
+        var voices = window.speechSynthesis.getVoices();
+        var enVoice = voices.find(function(v) { return v.lang === "en-US" && v.name.includes("Samantha"); }) ||
+                      voices.find(function(v) { return v.lang === "en-US"; }) ||
+                      voices.find(function(v) { return v.lang.startsWith("en-"); });
+        if (enVoice) u.voice = enVoice;
+
         window.speechSynthesis.speak(u);
     }
 
@@ -519,6 +534,9 @@
 
                     var qContent = chuyenCuPhapMp3(item.q);
                     var plainQ = qContent.replace(/<[^>]*>/g, '').replace(/&nbsp;?/gi, ' ').trim();
+                    
+                    // Kiểm tra xem cột audio trên Sheet có ghi chữ "AI" hay không
+                    var batAI = (String(item.audio || "").trim().toUpperCase() === "AI");
 
                     if (/^(?:\d+[\.\:\)]\s*)?A\.\s+.+\s+B\.\s+.+\s+C\.\s+.+\s+D\.\s+/i.test(plainQ) && qContent.indexOf('<audio') === -1 && qContent.indexOf('<iframe') === -1) {
                         var textToRead = plainQ.replace(/^\d+[\.\:\)]\s*/, '').replace(/"/g, '&quot;').replace(/'/g, "\'");
@@ -528,10 +546,15 @@
                             /^((?:\d+[\.\:\)]\s*)?)(A\.\s*.*?)\s+(B\.\s*.*?)\s+(C\.\s*.*?)\s+(D\.\s*.*)/i,
                             function(m, numPart, optA, optB, optC, optD) {
                                 var numHtml = numPart ? '<span class="inline-q-num">' + numPart.trim() + '</span>' : '';
-                                var btnHtml = hasExistingSpeaker ? '' : '<button type="button" class="btn-ai-speak" onclick="docAI(\'' + textToRead + '\')">🔊 Nghe</button>';
+                                // CHỈ TẠO NÚT LOA NẾU CỘT AUDIO CÓ GÕ CHỮ "AI" (batAI === true)
+                                var btnHtml = (!hasExistingSpeaker && batAI) ? '<button type="button" class="btn-ai-speak" onclick="docAI(\'' + textToRead + '\')">🔊 Nghe</button>' : '';
                                 return '<div class="inline-q-row">' + numHtml + '<div class="grid-4-opts"><span>' + optA + '</span><span>' + optB + '</span><span>' + optC + '</span><span>' + optD + '</span></div>' + btnHtml + '</div>';
                             }
                         );
+                    } else if (batAI && qContent.indexOf('onclick') === -1) {
+                        // Dành cho các câu hỏi thông thường (không phải 4 đáp án ngang) nếu bạn gõ chữ "AI" vào cột audio
+                        var textToReadNormal = plainQ.replace(/^\d+[\.\:\)]\s*/, '').replace(/"/g, '&quot;').replace(/'/g, "\'");
+                        qContent += ' <button type="button" class="btn-ai-speak" onclick="docAI(\'' + textToReadNormal + '\')">🔊 Nghe</button>';
                     }
 
                     html += '<div class="q-box"><div class="q-text">' + qContent + '</div>';
