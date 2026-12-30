@@ -339,22 +339,21 @@ function docCauHoiTheoIndex(btn) {
         }
     }
 
-    var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
+     var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
     var danhSachDoc = [];
     
-    // Mẹo chống đọc sang tiếng Việt: Dùng từ ngữ tiếng Anh đi kèm chữ cái thay vì để chữ cái đứng trơ trọi
-    var nhanTiengAnh = ["Option A,", "Option B,", "Option C,", "Option D,"];
+    // Gộp chữ cái kèm dấu phẩy và từ vựng tiếng Anh vào cùng 1 câu đọc để AI không tự chuyển sang giọng Việt
+    var nhanChuCai = ["A,", "B,", "C,", "D,"];
 
     if (words.length > 0 && (qClean === "" || /\bA\s*[\.\)]/i.test(qClean))) {
         for (var m = 0; m < words.length; m++) {
-            // Gộp thành cụm "Option A, [từ vựng]." giúp AI nhận diện 100% ngữ cảnh tiếng Anh và ngắt nghỉ tự nhiên ở dấu phẩy
-            var prefix = nhanTiengAnh[m] ? (nhanTiengAnh[m] + " ") : "";
+            var prefix = nhanChuCai[m] ? (nhanChuCai[m] + " ") : "";
             danhSachDoc.push(prefix + words[m] + ".");
         }
     } else {
         var cauThuong = qClean
             .replace(/(^|[\s\-–—]+)[AB]\s*:\s*/gi, ". ")
-            .replace(/[_…]+/g, ", blank, "); // Đọc chỗ trống là "blank" thay vì im lặng dễ làm AI đổi giọng
+            .replace(/[_…]+/g, ", blank, ");
         if (cauThuong) danhSachDoc.push(cauThuong);
     }
 
