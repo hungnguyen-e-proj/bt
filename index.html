@@ -59,7 +59,7 @@
             width: 330px !important;
             max-width: 100% !important;
             height: 28px !important;
-            opacity: 0.85;
+            opacity: 0.78;
             vertical-align: middle !important;
             margin: -2px 0 0 8px !important;
             transition: opacity 0.2s;
@@ -367,12 +367,10 @@
         var htmlText = chuyenCuPhapMp3(rawHtmlText);
         var audioCol = String(item.audio || "").trim();
 
-        // Nếu cột Audio trống -> Không hiển thị nút loa AI
         if (!audioCol) {
             return htmlText;
         }
 
-        // Nếu cột Audio có [mp3: ...] hoặc link trực tiếp
         if (/^\[mp3:/i.test(audioCol)) {
             return htmlText + " " + chuyenCuPhapMp3(audioCol);
         }
@@ -380,7 +378,6 @@
             return htmlText + ' <audio controls controlsList="nodownload" preload="metadata" style="display:inline-block; width:230px; height:26px; opacity:0.85; vertical-align:middle; margin-left:8px;"><source src="' + audioCol + '" type="audio/mpeg"></audio>';
         }
 
-        // Nếu cột Audio là "ai" -> đọc nội dung câu hỏi; ngược lại -> đọc nội dung trong cột Audio
         var textToRead = (audioCol.toLowerCase() === "ai") ? String(item.q || "") : audioCol;
 
         var safeText = textToRead
@@ -449,8 +446,8 @@
                     classSelect.disabled = false;
                 }
             })
-            .catch(function() {
-                classSelect.innerHTML = '<option value="">❌ Không tải được danh sách (Kiểm tra mạng)</option>';
+            .catch(function(err) {
+                classSelect.innerHTML = '<option value="">❌ Không tải được danh sách: ' + (err && err.message ? err.message : 'Kiểm tra mạng') + '</option>';
             });
     }
 
