@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -216,14 +216,6 @@
             .trim();
     }
 
-    // Nạp sẵn danh sách giọng đọc cho Safari (iOS/macOS) và Chrome/Edge
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.getVoices();
-        window.speechSynthesis.onvoiceschanged = function() {
-            window.speechSynthesis.getVoices();
-        };
-    }
-
     // =========================================================================
     // TỰ ĐỘNG NGẮT TOÀN BỘ ÂM THANH KHI THOÁT SAFARI, CHUYỂN TAB HOẶC NỘP BÀI
     // =========================================================================
@@ -260,171 +252,191 @@
     window.addEventListener("pagehide", dungTatCaAudio);
 
     // =========================================================================
-    // HÀM ĐỌC AI ĐỒNG BỘ GIỮA PC & IPHONE/SAFARI (HỖ TRỢ AIRPLAY RA TV)
+    // HÀM ĐỌC AI CHUẨN TIẾNG ANH MỸ (KHẮC PHỤC TRIỆT ĐỂ GIỌNG TIẾNG VIỆT)
     // =========================================================================
     var cacheGiongTiengAnh = null;
 
-function chonGiongTiengAnhChuan() {
-    if (cacheGiongTiengAnh) return cacheGiongTiengAnh;
-    if (!('speechSynthesis' in window)) return null;
+    function chonGiongTiengAnhChuan() {
+        if (cacheGiongTiengAnh) return cacheGiongTiengAnh;
+        if (!('speechSynthesis' in window)) return null;
 
-    var voices = window.speechSynthesis.getVoices();
-    if (!voices || voices.length === 0) return null;
+        var voices = window.speechSynthesis.getVoices();
+        if (!voices || voices.length === 0) return null;
 
-    // 1. Ưu tiên giọng tiếng Anh bản xứ chất lượng cao (Mỹ / Anh)
-    var uuTien = [
-        "Samantha", "Alex", "Daniel", "Karen", "Moira", "Tessa", // Giọng chuẩn trên iOS / macOS / Safari
-        "Google US English", "Google UK English Female", "Google UK English Male", // Chrome
-        "Microsoft Aria", "Microsoft Guy", "Microsoft Jenny", "Microsoft Zira", "Microsoft David" // Edge / Windows
-    ];
+        // 1. Ưu tiên giọng tiếng Anh Mỹ bản xứ chất lượng cao (Safari iOS/macOS, Chrome, Edge)
+        var uuTien = [
+            "Samantha", "Alex", "Nicky", "Allison", "Ava", "Tom", "Aaron", // iOS / macOS / Safari (en-US)
+            "Google US English", // Chrome
+            "Microsoft Aria", "Microsoft Guy", "Microsoft Jenny", "Microsoft Zira", "Microsoft David" // Edge / Windows
+        ];
 
-    for (var i = 0; i < uuTien.length; i++) {
-        for (var j = 0; j < voices.length; j++) {
-            if (voices[j].name.indexOf(uuTien[i]) !== -1 && voices[j].lang.toLowerCase().indexOf("en") === 0) {
-                cacheGiongTiengAnh = voices[j];
+        for (var i = 0; i < uuTien.length; i++) {
+            for (var j = 0; j < voices.length; j++) {
+                if (voices[j].name.indexOf(uuTien[i]) !== -1 && voices[j].lang.toLowerCase().indexOf("en") === 0) {
+                    cacheGiongTiengAnh = voices[j];
+                    return cacheGiongTiengAnh;
+                }
+            }
+        }
+
+        // 2. Ưu tiên giọng en-US bất kỳ (tránh giọng tiếng Việt hoặc giọng đa ngôn ngữ lai)
+        for (var k = 0; k < voices.length; k++) {
+            var langCode = (voices[k].lang || "").toLowerCase().replace("_", "-");
+            var vName = (voices[k].name || "").toLowerCase();
+            if (langCode === "en-us" && vName.indexOf("vietnam") === -1) {
+                cacheGiongTiengAnh = voices[k];
                 return cacheGiongTiengAnh;
             }
         }
-    }
 
-    // 2. Dự phòng: Lấy bất kỳ giọng nào có mã ngôn ngữ bắt đầu bằng "en-" hoặc "en_"
-    for (var k = 0; k < voices.length; k++) {
-        var langCode = (voices[k].lang || "").toLowerCase().replace("_", "-");
-        if (langCode === "en-us" || langCode === "en-gb" || langCode.indexOf("en-") === 0) {
-            cacheGiongTiengAnh = voices[k];
-            return cacheGiongTiengAnh;
+        // 3. Dự phòng: Lấy bất kỳ giọng tiếng Anh nào (en-GB, en-AU, en-...)
+        for (var m = 0; m < voices.length; m++) {
+            var lCode = (voices[m].lang || "").toLowerCase().replace("_", "-");
+            if (lCode.indexOf("en-") === 0 || lCode === "en") {
+                cacheGiongTiengAnh = voices[m];
+                return cacheGiongTiengAnh;
+            }
         }
+
+        return null;
     }
 
-    return null;
-}
-
-// Kích hoạt tải sẵn danh sách giọng ngay khi mở trang
-if ('speechSynthesis' in window) {
-    chonGiongTiengAnhChuan();
-    window.speechSynthesis.onvoiceschanged = function() {
-        cacheGiongTiengAnh = null;
+    // Kích hoạt tải sẵn danh sách giọng ngay khi mở trang
+    if ('speechSynthesis' in window) {
         chonGiongTiengAnhChuan();
-    };
-}
-
-function docCauHoiTheoIndex(btn) {
-    if (!('speechSynthesis' in window)) return;
-    var idx = parseInt(btn.getAttribute("data-idx"), 10);
-    var item = DANH_SACH_CAU_HOI[idx];
-    if (!item) return;
-
-    var dangDocNutNay = btn.classList.contains("dang-doc");
-    dungTatCaAudio();
-    if (dangDocNutNay) return;
-
-    var CHO_TRUOC_KHI_DOC = 100;
-    var DIEM_DUNG_MS      = 220; // Tăng nhẹ lên 0.22s để nhịp đọc giữa các đáp án rõ ràng
-
-    var lamSach = function(str) {
-        var s = String(str || "")
-            .replace(/<[^>]*>/g, "")
-            .replace(/&nbsp;?/gi, " ")
-            .replace(/[\u00A0\u200B-\u200D\uFEFF\u00AD]/g, " ");
-        var d = document.createElement("div");
-        d.innerHTML = s;
-        return (d.textContent || d.innerText || "").replace(/\s+/g, " ").trim();
-    };
-
-    var words = [];
-    if (item.opts && item.opts.length > 0) {
-        for (var j = 0; j < item.opts.length; j++) {
-            var w = lamSach(item.opts[j]).replace(/^[A-D]\s*[\.\)]\s*/i, "").trim().toLowerCase();
-            if (w) words.push(w);
-        }
+        window.speechSynthesis.onvoiceschanged = function() {
+            cacheGiongTiengAnh = null;
+            chonGiongTiengAnhChuan();
+        };
     }
 
-     var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
-    var danhSachDoc = [];
-    
-    // Gộp chữ cái kèm dấu phẩy và từ vựng tiếng Anh vào cùng 1 câu đọc để AI không tự chuyển sang giọng Việt
-    var nhanChuCai = ["A,", "B,", "C,", "D,"];
+    function docCauHoiTheoIndex(btn) {
+        if (!('speechSynthesis' in window)) return;
+        var idx = parseInt(btn.getAttribute("data-idx"), 10);
+        var item = DANH_SACH_CAU_HOI[idx];
+        if (!item) return;
 
-    if (words.length > 0 && (qClean === "" || /\bA\s*[\.\)]/i.test(qClean))) {
-        for (var m = 0; m < words.length; m++) {
-            var prefix = nhanChuCai[m] ? (nhanChuCai[m] + " ") : "";
-            danhSachDoc.push(prefix + words[m] + ".");
+        var dangDocNutNay = btn.classList.contains("dang-doc");
+        dungTatCaAudio();
+        if (dangDocNutNay) return;
+
+        var CHO_TRUOC_KHI_DOC = 80;
+        var DIEM_DUNG_MS      = 220;
+
+        var lamSach = function(str) {
+            var s = String(str || "")
+                .replace(/<[^>]*>/g, " ")
+                .replace(/&nbsp;?/gi, " ")
+                .replace(/[ ​-‍﻿­]/g, " ");
+            var d = document.createElement("div");
+            d.innerHTML = s;
+            return (d.textContent || d.innerText || "").replace(/\s+/g, " ").trim();
+        };
+
+        var words = [];
+        if (item.opts && item.opts.length > 0) {
+            for (var j = 0; j < item.opts.length; j++) {
+                var w = lamSach(item.opts[j]).replace(/^[A-D]\s*[\.\:\)]\s*/i, "").trim();
+                if (w) words.push(w);
+            }
         }
-    } else {
-        var cauThuong = qClean
-            .replace(/(^|[\s\-–—]+)[AB]\s*:\s*/gi, ". ")
-            .replace(/[_…]+/g, ", blank, ");
-        if (cauThuong) danhSachDoc.push(cauThuong);
-    }
 
-    if (danhSachDoc.length === 0) return;
+        var qClean = lamSach(item.q).replace(/^\d+[\.\)]\s*/, "").trim();
+        var danhSachDoc = [];
+        
+        // Dùng từ đồng âm tiếng Anh ("Ay", "Bee", "See", "Dee") để mọi trình duyệt (kể cả Safari iOS)
+        // đọc chuẩn âm tiếng Anh Mỹ, tuyệt đối không bao giờ đọc nhầm sang "A, Bê, Xê, Dê" tiếng Việt
+        var nhanChuCai = ["Ay,", "Bee,", "See,", "Dee,"];
 
-    try {
-        window.speechSynthesis.resume();
-    } catch (e) {}
+        if (words.length > 0 && (qClean === "" || /A\s*[\.\)]/i.test(qClean))) {
+            // Dạng câu trắc nghiệm phát âm / từ vựng (chỉ đọc các đáp án A, B, C, D)
+            for (var m = 0; m < words.length; m++) {
+                var prefix = nhanChuCai[m] ? (nhanChuCai[m] + " ") : "";
+                danhSachDoc.push(prefix + words[m] + ".");
+            }
+        } else {
+            // Dạng câu hỏi hoàn chỉnh hoặc hội thoại
+            var cauThuong = qClean
+                .replace(/(^|[\s\-–—]+)[AB]\s*:\s*/gi, ". ")
+                .replace(/[_…]{2,}/g, ", blank, ");
+            if (cauThuong) danhSachDoc.push(cauThuong);
 
-    var enVoice = chonGiongTiengAnhChuan();
-    btn.classList.add("dang-doc");
+            // Nếu là câu trắc nghiệm có kèm đáp án A, B, C, D thì đọc tiếp các đáp án bên dưới
+            if (words.length > 0 && item.type === "TN") {
+                for (var n = 0; n < words.length; n++) {
+                    var optPrefix = nhanChuCai[n] ? (nhanChuCai[n] + " ") : "";
+                    danhSachDoc.push(optPrefix + words[n] + ".");
+                }
+            }
+        }
 
-    airplayKeepAliveTimer = setInterval(function() {
-        if (window.speechSynthesis.paused) {
+        if (danhSachDoc.length === 0) return;
+
+        try {
             window.speechSynthesis.resume();
-        }
-    }, 250);
+        } catch (e) {}
 
-    var step = 0;
+        var enVoice = chonGiongTiengAnhChuan();
+        btn.classList.add("dang-doc");
 
-    function docTiep() {
-        if (step >= danhSachDoc.length) {
-            dungTatCaAudio();
-            return;
-        }
-
-        // Lấy lại giọng một lần nữa nếu lúc đầu chưa kịp tải
-        if (!enVoice) enVoice = chonGiongTiengAnhChuan();
-
-        var msg = new SpeechSynthesisUtterance(danhSachDoc[step]);
-        utteranceGiuThamChieu = msg;
-        msg.lang = "en-US";
-        msg.rate = 0.85;
-        msg.pitch = 1.05;
-        msg.volume = 1.0;
-        if (enVoice) msg.voice = enVoice;
-
-        var daChuyenBuoc = false;
-        var chuyenBuocTiep = function() {
-            if (daChuyenBuoc) return;
-            daChuyenBuoc = true;
-            step++;
-            if (step < danhSachDoc.length) {
-                currentSpeechTimer = setTimeout(docTiep, DIEM_DUNG_MS);
-            } else {
-                dungTatCaAudio();
+        airplayKeepAliveTimer = setInterval(function() {
+            if (window.speechSynthesis.paused) {
+                window.speechSynthesis.resume();
             }
-        };
+        }, 250);
 
-        msg.onend = chuyenBuocTiep;
-        msg.onerror = function() {
-            if (enVoice) {
-                enVoice = null;
-                var fallbackMsg = new SpeechSynthesisUtterance(danhSachDoc[step]);
-                utteranceGiuThamChieu = fallbackMsg;
-                fallbackMsg.lang = "en-US";
-                fallbackMsg.rate = 0.85;
-                fallbackMsg.volume = 1.0;
-                fallbackMsg.onend = chuyenBuocTiep;
-                fallbackMsg.onerror = function() { dungTatCaAudio(); };
-                window.speechSynthesis.speak(fallbackMsg);
-            } else {
+        var step = 0;
+
+        function docTiep() {
+            if (step >= danhSachDoc.length) {
                 dungTatCaAudio();
+                return;
             }
-        };
 
-        window.speechSynthesis.speak(msg);
+            if (!enVoice) enVoice = chonGiongTiengAnhChuan();
+
+            var msg = new SpeechSynthesisUtterance(danhSachDoc[step]);
+            utteranceGiuThamChieu = msg;
+            msg.lang = "en-US";
+            msg.rate = 0.9;
+            msg.pitch = 1.0;
+            msg.volume = 1.0;
+            if (enVoice) msg.voice = enVoice;
+
+            var daChuyenBuoc = false;
+            var chuyenBuocTiep = function() {
+                if (daChuyenBuoc) return;
+                daChuyenBuoc = true;
+                step++;
+                if (step < danhSachDoc.length) {
+                    currentSpeechTimer = setTimeout(docTiep, DIEM_DUNG_MS);
+                } else {
+                    dungTatCaAudio();
+                }
+            };
+
+            msg.onend = chuyenBuocTiep;
+            msg.onerror = function() {
+                if (enVoice) {
+                    enVoice = null;
+                    var fallbackMsg = new SpeechSynthesisUtterance(danhSachDoc[step]);
+                    utteranceGiuThamChieu = fallbackMsg;
+                    fallbackMsg.lang = "en-US";
+                    fallbackMsg.rate = 0.9;
+                    fallbackMsg.volume = 1.0;
+                    fallbackMsg.onend = chuyenBuocTiep;
+                    fallbackMsg.onerror = function() { dungTatCaAudio(); };
+                    window.speechSynthesis.speak(fallbackMsg);
+                } else {
+                    dungTatCaAudio();
+                }
+            };
+
+            window.speechSynthesis.speak(msg);
+        }
+
+        currentSpeechTimer = setTimeout(docTiep, CHO_TRUOC_KHI_DOC);
     }
-
-    currentSpeechTimer = setTimeout(docTiep, CHO_TRUOC_KHI_DOC);
-}
     // =========================================================================
 
     window.onload = function() {
