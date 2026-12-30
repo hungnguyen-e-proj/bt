@@ -54,13 +54,12 @@
         .note-box { background: #f0fdfa; border-left: 4px solid #0f766e; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; color: #334155; margin-bottom: 16px; line-height: 1.45; }
         .footer-info { text-align: center; font-size: 12px; color: #64748b; padding: 12px 16px 18px; border-top: 1px solid #f1f5f9; }
 
-        /* Thanh nghe MP3 GitHub ngắn gọn, thanh mảnh, mờ nhẹ nằm cùng dòng với câu hỏi */
         audio {
             display: inline-block !important;
-            width: 230px !important;
+            width: 330px !important;
             max-width: 100% !important;
-            height: 26px !important;
-            opacity: 0.75;
+            height: 28px !important;
+            opacity: 0.85;
             vertical-align: middle !important;
             margin: -2px 0 0 8px !important;
             transition: opacity 0.2s;
@@ -69,7 +68,6 @@
             opacity: 1;
         }
 
-        /* Dòng câu hỏi phát âm/trọng âm 1 hàng ngang thẳng tắp kèm nút loa AI */
         .inline-q-row {
             display: flex;
             align-items: center;
@@ -88,29 +86,29 @@
             flex: 1;
             min-width: 260px;
         }
-        /* Nút loa AI nhỏ gọn, mờ nhẹ tinh tế */
-.btn-ai-speak {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: #f1f5f9;
-    color: #475569;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    padding: 2px 7px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    opacity: 0.45; /* Độ mờ mặc định (0.1 là rất mờ -> 1.0 là rõ hẳn) */
-    transition: opacity 0.2s, background 0.2s;
-    vertical-align: middle;
-    margin-left: 6px;
-}
-.btn-ai-speak:hover, .btn-ai-speak:focus {
-    opacity: 1;
-    background: #e2e8f0;
-    color: #0f766e;
-}
+        .btn-ai-speak {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #0f766e;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            vertical-align: middle;
+            margin-left: 8px;
+            transition: background 0.2s;
+        }
+        .btn-ai-speak:hover:not(:disabled) {
+            background: #115e59;
+        }
+        .btn-ai-speak:disabled {
+            background: #94a3b8;
+            cursor: wait;
+        }
 
         @media (max-width: 600px) {
             .grid-4-opts {
@@ -236,13 +234,18 @@
             .trim();
     }
 
-        // =========================================================================
-    // QUẢN LÝ ÂM THANH SONG SONG (AI + MP3 GITHUB + GOOGLE DRIVE)
     // =========================================================================
-    var speechTimeoutId = null;
+    // QUẢN LÝ ÂM THANH SONG SONG (AI TTS MP3 + MP3 GITHUB + GOOGLE DRIVE)
+    // =========================================================================
+    var currentTtsAudio = null;
+    var ttsCache = {};
 
     function dungTatCaAudio() {
-        if (speechTimeoutId) clearTimeout(speechTimeoutId);
+        if (currentTtsAudio) {
+            currentTtsAudio.pause();
+            currentTtsAudio.currentTime = 0;
+            currentTtsAudio = null;
+        }
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
         }
@@ -261,7 +264,10 @@
 
     document.addEventListener('play', function(e) {
         if (e.target && e.target.tagName === 'AUDIO') {
-            if (speechTimeoutId) clearTimeout(speechTimeoutId);
+            if (currentTtsAudio && currentTtsAudio !== e.target) {
+                currentTtsAudio.pause();
+                currentTtsAudio.currentTime = 0;
+            }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             var audios = document.querySelectorAll('audio');
             for (var i = 0; i < audios.length; i++) {
@@ -282,107 +288,124 @@
 
     window.addEventListener("pagehide", dungTatCaAudio);
 
+    function docAI(btnEl, text) {
+        dungTatCaAudio();
+        var cleanText = String(text || "")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/&nbsp;?/gi, " ")
+            .replace(/^\s*\d+[\.\:\)]\s*/, "")
+            .replace(/_{2,}/g, " ... ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+        if (!cleanText) return;
+
+        var oldLabel = btnEl ? btnEl.innerHTML : "🔊 Nghe";
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = "⏳ Đang tải...";
+        }
+
+        function playBase64Audio(base64Data) {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = oldLabel;
+            }
+            currentTtsAudio = new Audio(base64Data);
+            currentTtsAudio.play().catch(function() {
+                fallbackSpeechSynthesis(cleanText);
+            });
+        }
+
+        function fallbackSpeechSynthesis(txt) {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = oldLabel;
+            }
+            if (!('speechSynthesis' in window)) return;
+            var u = new SpeechSynthesisUtterance(txt);
+            u.lang = "en-US";
+            u.rate = 0.90;
+            var voices = window.speechSynthesis.getVoices();
+            var vEn = voices.find(function(v) { return v.lang.toLowerCase().indexOf("en-us") !== -1; }) ||
+                      voices.find(function(v) { return v.lang.toLowerCase().indexOf("en") === 0; });
+            if (vEn) u.voice = vEn;
+            window.speechSynthesis.speak(u);
+        }
+
+        if (ttsCache[cleanText]) {
+            playBase64Audio(ttsCache[cleanText]);
+            return;
+        }
+
+        var ttsUrl = GOOGLE_SCRIPT_URL + "?action=tts&text=" + encodeURIComponent(cleanText);
+        fetch(ttsUrl)
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data && data.audioBase64 && data.audioBase64.length > 100) {
+                    ttsCache[cleanText] = data.audioBase64;
+                    playBase64Audio(data.audioBase64);
+                } else {
+                    fallbackSpeechSynthesis(cleanText);
+                }
+            })
+            .catch(function() {
+                fallbackSpeechSynthesis(cleanText);
+            });
+    }
+
     function chuyenCuPhapMp3(text) {
         return String(text || "").replace(/\[mp3:\s*([^\]]+)\]/gi, function(match, fileName) {
             var clean = fileName.trim();
             if (!/\.mp3$/i.test(clean)) clean += ".mp3";
             var fullUrl = "https://" + "hungnguyen-e-proj.github.io/dayvahoc/audio/" + clean;
-            return '<audio controls controlsList="nodownload" preload="metadata" style="display:inline-block; width:230px; height:26px; opacity:0.8; vertical-align:middle; margin-left:8px;"><source src="' + fullUrl + '" type="audio/mpeg"></audio>';
+            return '<audio controls controlsList="nodownload" preload="metadata" style="display:inline-block; width:230px; height:26px; opacity:0.85; vertical-align:middle; margin-left:8px;"><source src="' + fullUrl + '" type="audio/mpeg"></audio>';
         });
     }
 
-        function docAI(text) {
-        if (!('speechSynthesis' in window)) return;
-        // Đổi A. B. C. D. thành phiên âm tiếng Anh chuẩn để Safari/iOS không đọc thành Cờ, Bờ, Dờ
-        var cleanText = String(text || "")
-            .replace(/\bA[\.\:\)]\s*/g, "Ay, ")
-            .replace(/\bB[\.\:\)]\s*/g, "Bee, ")
-            .replace(/\bC[\.\:\)]\s*/g, "See, ")
-            .replace(/\bD[\.\:\)]\s*/g, "Dee, ");
+    function xuLyAudioTheoCot(item, rawHtmlText) {
+        var htmlText = chuyenCuPhapMp3(rawHtmlText);
+        var audioCol = String(item.audio || "").trim();
 
-        var u = new SpeechSynthesisUtterance(cleanText);
-        u.lang = "en-US";
-        u.rate = 0.90;
+        // Nếu cột Audio trống -> Không hiển thị nút loa AI
+        if (!audioCol) {
+            return htmlText;
+        }
 
-        // Ép chọn giọng tiếng Anh bản xứ nếu máy có sẵn
-        var voices = window.speechSynthesis.getVoices();
-        var enVoice = voices.find(function(v) { return v.lang === "en-US" && v.name.includes("Samantha"); }) ||
-                      voices.find(function(v) { return v.lang === "en-US"; }) ||
-                      voices.find(function(v) { return v.lang.startsWith("en-"); });
-        if (enVoice) u.voice = enVoice;
+        // Nếu cột Audio có [mp3: ...] hoặc link trực tiếp
+        if (/^\[mp3:/i.test(audioCol)) {
+            return htmlText + " " + chuyenCuPhapMp3(audioCol);
+        }
+        if (/^https?:\/\//i.test(audioCol)) {
+            return htmlText + ' <audio controls controlsList="nodownload" preload="metadata" style="display:inline-block; width:230px; height:26px; opacity:0.85; vertical-align:middle; margin-left:8px;"><source src="' + audioCol + '" type="audio/mpeg"></audio>';
+        }
 
-        window.speechSynthesis.speak(u);
-    }
+        // Nếu cột Audio là "ai" -> đọc nội dung câu hỏi; ngược lại -> đọc nội dung trong cột Audio
+        var textToRead = (audioCol.toLowerCase() === "ai") ? String(item.q || "") : audioCol;
 
-    var CAU_HINH_DOC_AI = {
-        tocDoDoc: 0.90,
-        sauCauHoi: 100,
-        sauA: 200,
-        sauB: 200,
-        sauC: 250
-    };
+        var safeText = textToRead
+            .replace(/<[^>]*>/g, " ")
+            .replace(/&nbsp;?/gi, " ")
+            .replace(/^\s*\d+[\.\:\)]\s*/, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "\\'");
 
-    if ('speechSynthesis' in window) {
-        var originalSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+        var btnHtml = '<button type="button" class="btn-ai-speak" onclick="docAI(this, \'' + safeText + '\')">🔊 Nghe</button>';
 
-        window.speechSynthesis.speak = function(utterance) {
-            if (!utterance || !utterance.text) return;
-            dungTatCaAudio();
-
-            var rawText = String(utterance.text);
-
-            var formattedText = rawText
-                .replace(/&nbsp;?|&#160;?/gi, " ")
-                .replace(/[\u200B-\u200D\uFEFF\u2060\u00A0\t\r\n]+/g, " ")
-                .replace(/\s{2,}/g, " ")
-                .trim()
-                .replace(/_{2,}/g, " ... ")
-                .replace(/(^|[\s\;\,\.\!\?a-z0-9])([A-D])[\.\:\)]\s*/g, "$1 | $2, ")
-                .replace(/([a-z0-9])([A-D])(?=[a-z]{2,})/g, "$1 | $2, ");
-
-            var parts = formattedText.split("|").map(function(s) {
-                return s.replace(/^[\.\,\:\;\s]+/, "").trim();
-            }).filter(function(s) {
-                return s.length > 0;
-            });
-
-            if (parts.length <= 1) {
-                utterance.rate = CAU_HINH_DOC_AI.tocDoDoc;
-                originalSpeak(utterance);
-                return;
-            }
-
-            var idx = 0;
-            function speakNext() {
-                if (idx >= parts.length) return;
-                var currentPart = parts[idx];
-
-                if (!/[\.\?\!]$/.test(currentPart)) {
-                    currentPart += ".";
+        var plainQ = htmlText.replace(/<[^>]*>/g, "").replace(/&nbsp;?/gi, " ").trim();
+        if (/^(?:\d+[\.\:\)]\s*)?A\.\s+.+\s+B\.\s+.+\s+C\.\s+.+\s+D\.\s+/i.test(plainQ) && htmlText.indexOf("<audio") === -1 && htmlText.indexOf("<iframe") === -1) {
+            return htmlText.replace(/&nbsp;?/gi, " ").replace(
+                /^((?:\d+[\.\:\)]\s*)?)(A\.\s*.*?)\s+(B\.\s*.*?)\s+(C\.\s*.*?)\s+(D\.\s*.*)/i,
+                function(m, numPart, optA, optB, optC, optD) {
+                    var numHtml = numPart ? '<span class="inline-q-num">' + numPart.trim() + '</span>' : '';
+                    return '<div class="inline-q-row">' + numHtml + '<div class="grid-4-opts"><span>' + optA + '</span><span>' + optB + '</span><span>' + optC + '</span><span>' + optD + '</span></div>' + btnHtml + '</div>';
                 }
+            );
+        }
 
-                var u = new SpeechSynthesisUtterance(currentPart);
-                u.lang = utterance.lang || "en-US";
-                u.rate = CAU_HINH_DOC_AI.tocDoDoc;
-                u.pitch = 1;
-                u.volume = 1;
-
-                var delayTime = CAU_HINH_DOC_AI.sauCauHoi;
-                if (/^A,/i.test(currentPart)) delayTime = CAU_HINH_DOC_AI.sauA;
-                else if (/^B,/i.test(currentPart)) delayTime = CAU_HINH_DOC_AI.sauB;
-                else if (/^C,/i.test(currentPart)) delayTime = CAU_HINH_DOC_AI.sauC;
-
-                u.onend = function() {
-                    idx++;
-                    if (idx < parts.length) {
-                        speechTimeoutId = setTimeout(speakNext, delayTime);
-                    }
-                };
-                originalSpeak(u);
-            }
-
-            speakNext();
-        };
+        return htmlText + " " + btnHtml;
     }
 
     // =========================================================================
@@ -532,30 +555,7 @@
                         html += '<div class="sec-title">' + chuyenCuPhapMp3(item.part) + '</div>';
                     }
 
-                    var qContent = chuyenCuPhapMp3(item.q);
-                    var plainQ = qContent.replace(/<[^>]*>/g, '').replace(/&nbsp;?/gi, ' ').trim();
-                    
-                    // Kiểm tra xem cột audio trên Sheet có ghi chữ "AI" hay không
-                    var batAI = (String(item.audio || "").trim().toUpperCase() === "AI");
-
-                    if (/^(?:\d+[\.\:\)]\s*)?A\.\s+.+\s+B\.\s+.+\s+C\.\s+.+\s+D\.\s+/i.test(plainQ) && qContent.indexOf('<audio') === -1 && qContent.indexOf('<iframe') === -1) {
-                        var textToRead = plainQ.replace(/^\d+[\.\:\)]\s*/, '').replace(/"/g, '&quot;').replace(/'/g, "\'");
-                        var hasExistingSpeaker = (qContent.indexOf('onclick') !== -1);
-
-                        qContent = qContent.replace(/&nbsp;?/gi, ' ').replace(
-                            /^((?:\d+[\.\:\)]\s*)?)(A\.\s*.*?)\s+(B\.\s*.*?)\s+(C\.\s*.*?)\s+(D\.\s*.*)/i,
-                            function(m, numPart, optA, optB, optC, optD) {
-                                var numHtml = numPart ? '<span class="inline-q-num">' + numPart.trim() + '</span>' : '';
-                                // CHỈ TẠO NÚT LOA NẾU CỘT AUDIO CÓ GÕ CHỮ "AI" (batAI === true)
-                                var btnHtml = (!hasExistingSpeaker && batAI) ? '<button type="button" class="btn-ai-speak" onclick="docAI(\'' + textToRead + '\')">🔊 Nghe</button>' : '';
-                                return '<div class="inline-q-row">' + numHtml + '<div class="grid-4-opts"><span>' + optA + '</span><span>' + optB + '</span><span>' + optC + '</span><span>' + optD + '</span></div>' + btnHtml + '</div>';
-                            }
-                        );
-                    } else if (batAI && qContent.indexOf('onclick') === -1) {
-                        // Dành cho các câu hỏi thông thường (không phải 4 đáp án ngang) nếu bạn gõ chữ "AI" vào cột audio
-                        var textToReadNormal = plainQ.replace(/^\d+[\.\:\)]\s*/, '').replace(/"/g, '&quot;').replace(/'/g, "\'");
-                        qContent += ' <button type="button" class="btn-ai-speak" onclick="docAI(\'' + textToReadNormal + '\')">🔊 Nghe</button>';
-                    }
+                    var qContent = xuLyAudioTheoCot(item, item.q);
 
                     html += '<div class="q-box"><div class="q-text">' + qContent + '</div>';
 
@@ -743,7 +743,7 @@
                 var icon = isCorrect ? "✅ Đúng (+" + item.point + "đ)" : "❌ Chưa đúng (0đ)";
 
                 html += '<div style="background:' + bg + '; border-left: 4px solid ' + border + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
-                          '<div style="font-weight: 600; margin-bottom: 4px;">' + chuyenCuPhapMp3(item.q) + '</div>' +
+                          '<div style="font-weight: 600; margin-bottom: 4px;">' + xuLyAudioTheoCot(item, item.q) + '</div>' +
                           '<div>Câu trả lời của em: <strong>' + chosenText + '</strong> — ' + icon + '</div>' +
                           '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án đúng: ' + correctText + '</div>' +
                         '</div>';
@@ -766,7 +766,7 @@
                 }).join(" hoặc ");
 
                 html += '<div style="background:' + bgTL + '; border-left: 4px solid ' + borderTL + '; padding: 10px 12px; border-radius: 6px; margin-bottom: 10px;">' +
-                          '<div style="font-weight: 600; margin-bottom: 4px;">' + chuyenCuPhapMp3(item.q) + '</div>' +
+                          '<div style="font-weight: 600; margin-bottom: 4px;">' + xuLyAudioTheoCot(item, item.q) + '</div>' +
                           '<div>Câu trả lời của em: <strong>' + fullAnsTL + '</strong> — ' + iconTL + '</div>';
                 if (sampleAnswers) {
                     html += '<div style="color: #15803d; margin-top: 4px; font-weight: 500;">👉 Đáp án gợi ý: ' + sampleAnswers + '</div>';
