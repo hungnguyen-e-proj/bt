@@ -55,19 +55,21 @@
         .footer-info { text-align: center; font-size: 12px; color: #64748b; padding: 12px 16px 18px; border-top: 1px solid #f1f5f9; }
 
         /* Thanh nghe MP3 GitHub ngắn gọn, thanh mảnh, mờ nhẹ nằm cùng dòng với câu hỏi */
-        audio {
-            display: inline-block !important;
-            width: 230px !important;
-            max-width: 100% !important;
-            height: 26px !important;
-            opacity: 0.75;
-            vertical-align: middle !important;
-            margin: -2px 0 0 8px !important;
-            transition: opacity 0.2s;
-        }
-        audio:hover, audio:focus {
-            opacity: 1;
-        }
+        /* Thanh nghe MP3 GitHub thanh mảnh, mờ nhẹ, đủ rộng để kéo tua nhanh */
+audio {
+    display: inline-block !important;
+    width: 340px !important;
+    max-width: calc(100% - 45px) !important; /* Trừ khoảng trống của chữ #2. để không rớt dòng/tràn viền */
+    height: 30px !important;
+    opacity: 0.75;
+    vertical-align: middle !important;
+    margin: -2px 0 0 8px !important;
+    transition: opacity 0.2s;
+}
+
+audio:hover, audio:focus {
+    opacity: 1;
+}
 
         /* Dòng câu hỏi phát âm/trọng âm 1 hàng ngang thẳng tắp kèm nút loa AI */
         .inline-q-row {
